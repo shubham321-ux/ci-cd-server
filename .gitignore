@@ -1,0 +1,21 @@
+# Dependencies
+node_modules/
+
+# Environment variables and secrets
+.env
+.env.*
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+
+# Cache
+.cache/
+.cache-loader/
+.parcel-cache/
+.npm/
+
+# OS files
+.DS_Store
+Thumbs.db
