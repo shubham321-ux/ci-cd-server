@@ -3,60 +3,54 @@
 
 set -Eeuo pipefail
 
+# Project root directory
+PROJECT_DIR="/home/ubuntu/projects/tarot-server"
+
+BACKEND_DIR="$PROJECT_DIR/server"
+ADMIN_DIR="$PROJECT_DIR/admin"
+
+PM2_APP="tarot-backend"
+ADMIN_PM2_APP="tarot-admin"
+ADMIN_PORT="4173"
+
 echo "================================"
 echo "Starting deployment"
 echo "================================"
 
-: "${PROJECT_DIR:?PROJECT_DIR is required}"
-: "${BACKEND_DIR:?BACKEND_DIR is required}"
-: "${DEPLOY_BRANCH:?DEPLOY_BRANCH is required}"
-: "${PM2_APP:?PM2_APP is required}"
-
 # 1. Get latest GitHub code
 cd "$PROJECT_DIR"
-
-echo "Pulling latest code..."
-
-git fetch origin "$DEPLOY_BRANCH"
-git merge --ff-only "origin/$DEPLOY_BRANCH"
+git pull --ff-only origin main
 
 # 2. Install backend dependencies
 echo "Installing backend dependencies..."
-
 cd "$BACKEND_DIR"
 npm ci
 
 # 3. Run backend tests
 echo "Running backend tests..."
-
 npm test --if-present
 
-# 4. Build frontend if configured
-if [[ -n "${FRONTEND_DIR:-}" ]]; then
+# 4. Build admin frontend
+echo "Building admin frontend..."
+cd "$ADMIN_DIR"
+npm ci
+npm run build
 
-    echo "Installing frontend dependencies..."
-
-    cd "$FRONTEND_DIR"
-    npm ci
-
-    echo "Running frontend tests..."
-
-    npm test --if-present
-
-    echo "Building frontend..."
-
-    npm run build
-
-    echo "Frontend build completed."
-
+# 5. Start or reload PM2 static server
+if pm2 describe "$ADMIN_PM2_APP" >/dev/null 2>&1; then
+    pm2 reload "$ADMIN_PM2_APP"
+else
+    pm2 serve "$ADMIN_DIR/dist" "$ADMIN_PORT" \
+        --name "$ADMIN_PM2_APP" --spa
 fi
 
-# 5. Reload backend using PM2
+# 6. Reload backend
 echo "Reloading backend..."
-
 pm2 reload "$PM2_APP" --update-env
 
-echo "================================"
-echo "DEPLOYMENT SUCCESSFUL"
-echo "================================"
+# 7. Save PM2 processes
+pm2 save
 
+echo "================================"
+echo "Deployment completed!"
+echo "================================"
